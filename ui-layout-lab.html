@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ACX UI Lab — Layout Diagram Designer</title>
+<style>
+  :root{
+    --bg:#0E1319;
+    --panel:#141B24;
+    --panel-2:#1A2330;
+    --line:#243140;
+    --ink:#D8E2EC;
+    --ink-dim:#7E8FA3;
+    --blue:#5BA8E8;       /* blueprint line */
+    --blue-dim:#2E5C85;
+    --amber:#F2A91E;      /* selection / construction accent */
+    --paper:#101A26;      /* canvas */
+    --grid:#1B2836;
+    --grid-major:#22344a;
+    --ok:#4CC38A;
+    --danger:#E5534B;
+    --mono:'IBM Plex Mono','JetBrains Mono',ui-monospace,Consolas,monospace;
+    --sans:'Inter',-apple-system,'Segoe UI',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:var(--sans);
+    background:var(--bg);
+    color:var(--ink);
+    overflow:hidden;
+    font-size:14px;
+  }
+
+  /* ---------- TOP BAR ---------- */
+  #topbar{
+    height:52px;
+    display:flex;align-items:center;gap:10px;
+    padding:0 14px;
+    background:var(--panel);
+    border-bottom:1px solid var(--line);
+  }
+  #brand{
+    font-family:var(--mono);
+    font-size:13px;letter-spacing:.14em;
+    color:var(--blue);
+    white-space:nowrap;
+    user-select:none;
+  }
+  #brand b{color:var(--amber);font-weight:600}
+  #projName{
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    color:var(--ink);
+    font-family:var(--mono);
+    font-size:13px;
+    padding:7px 10px;
+    border-radius:4px;
+    width:230px;
+  }
+  #projName:focus{outline:none;border-color:var(--blue)}
+  .btn{
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    color:var(--ink);
+    padding:7px 12px;
+    border-radius:4px;
+    font-size:12.5px;
+    cursor:pointer;
+    white-space:nowrap;
+    transition:border-color .12s, background .12s;
+  }
+  .btn:hover{border-color:var(--blue)}
+  .btn.primary{background:var(--blue-dim);border-color:var(--blue);color:#EAF4FD}
+  .btn.primary:hover{background:#356a99}
+  .btn.amber{border-color:var(--amber);color:var(--amber)}
+  .btn.amber:hover{background:rgba(242,169,30,.12)}
+  .btn.danger:hover{border-color:var(--danger);color:var(--danger)}
+  select.btn{appearance:none;padding-right:26px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%237E8FA3' fill='none' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center}
+  #saveState{font-family:var(--mono);font-size:11px;color:var(--ink-dim);min-width:70px;text-align:center}
+  #saveState.saved{color:var(--ok)}
+  .spacer{flex:1}
+  .divider{width:1px;height:24px;background:var(--line)}
+
+  /* ---------- LAYOUT ---------- */
+  #app{display:flex;height:calc(100% - 52px)}
+
+  /* ---------- PALETTE ---------- */
+  #palette{
+    width:176px;flex-shrink:0;
+    background:var(--panel);
+    border-right:1px solid var(--line);
+    overflow-y:auto;
+    padding:12px 10px 24px;
+  }
+  .pal-head{
+    font-family:var(--mono);font-size:10px;letter-spacing:.16em;
+    color:var(--ink-dim);margin:14px 4px 6px;text-transform:uppercase;
+  }
+  .pal-head:first-child{margin-top:0}
+  .pal-item{
+    display:flex;align-items:center;gap:8px;
+    padding:7px 8px;margin-bottom:3px;
+    border:1px solid transparent;border-radius:4px;
+    cursor:grab;font-size:12.5px;color:var(--ink);
+    user-select:none;
+  }
+  .pal-item:hover{background:var(--panel-2);border-color:var(--line)}
+  .pal-item:active{cursor:grabbing}
+  .pal-item .glyph{
+    width:18px;height:14px;flex-shrink:0;
+    border:1px solid var(--blue);border-radius:2px;
+    position:relative;opacity:.85;
+  }
+  .pal-item .glyph.solid{background:var(--blue-dim)}
+  .pal-item .glyph.bar::after{content:'';position:absolute;left:1px;right:1px;top:1px;height:4px;background:var(--blue-dim)}
+  .pal-item .glyph.side::after{content:'';position:absolute;left:1px;top:1px;bottom:1px;width:5px;background:var(--blue-dim)}
+  .pal-item .glyph.cross::before,.pal-item .glyph.cross::after{content:'';position:absolute;left:-1px;top:6px;width:20px;height:1px;background:var(--blue);opacity:.7}
+  .pal-item .glyph.cross::before{transform:rotate(33deg)}
+  .pal-item .glyph.cross::after{transform:rotate(-33deg)}
+
+  /* ---------- CANVAS AREA ---------- */
+  #stage{
+    flex:1;overflow:auto;
+    background:var(--bg);
+    position:relative;
+    padding:36px;
+  }
+  #canvas{
+    position:relative;
+    margin:0 auto;
+    background:var(--paper);
+    background-image:
+      linear-gradient(var(--grid-major) 1px,transparent 1px),
+      linear-gradient(90deg,var(--grid-major) 1px,transparent 1px),
+      linear-gradient(var(--grid) 1px,transparent 1px),
+      linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+    background-size:80px 80px,80px 80px,16px 16px,16px 16px;
+    border:1px solid var(--blue-dim);
+    box-shadow:0 0 0 1px rgba(91,168,232,.08), 0 24px 60px rgba(0,0,0,.45);
+  }
+  /* blueprint title block */
+  #titleblock{
+    position:absolute;right:0;bottom:0;
+    border-top:1px solid var(--blue-dim);
+    border-left:1px solid var(--blue-dim);
+    background:rgba(14,19,25,.85);
+    font-family:var(--mono);
+    color:var(--blue);
+    font-size:10px;letter-spacing:.08em;
+    display:grid;grid-template-columns:auto auto;
+    pointer-events:none;z-index:5;
+  }
+  #titleblock div{padding:5px 12px;border-bottom:1px solid rgba(46,92,133,.5)}
+  #titleblock div:nth-child(odd){border-right:1px solid rgba(46,92,133,.5);color:var(--ink-dim)}
+  #titleblock div:nth-last-child(-n+2){border-bottom:none}
+
+  /* ---------- ELEMENTS ---------- */
+  .el{
+    position:absolute;
+    border:1.5px solid var(--blue);
+    background:rgba(46,92,133,.10);
+    border-radius:3px;
+    cursor:move;
+    user-select:none;
+    display:flex;align-items:center;justify-content:center;
+    overflow:hidden;
+  }
+  .el .lbl{
+    font-family:var(--mono);
+    font-size:11px;letter-spacing:.06em;
+    color:var(--blue);
+    background:rgba(14,19,25,.78);
+    padding:2px 7px;border-radius:2px;
+    pointer-events:none;
+    max-width:92%;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    z-index:2;
+  }
+  .el.selected{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber), 0 0 18px rgba(242,169,30,.25)}
+  .el.selected .lbl{color:var(--amber)}
+  .el .note-dot{
+    position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;
+    background:var(--amber);display:none;z-index:3;pointer-events:none;
+  }
+  .el.has-note .note-dot{display:block}
+  .el .rsz{
+    position:absolute;right:-1px;bottom:-1px;width:13px;height:13px;
+    cursor:nwse-resize;z-index:4;
+    background:linear-gradient(135deg,transparent 50%,var(--blue) 50%);
+  }
+  .el.selected .rsz{background:linear-gradient(135deg,transparent 50%,var(--amber) 50%)}
+
+  /* type-specific wireframe fills */
+  .el[data-type="image"]::before,.el[data-type="image"]::after{
+    content:'';position:absolute;inset:0;background:
+    linear-gradient(to top right,transparent calc(50% - .75px),var(--blue-dim) 50%,transparent calc(50% + .75px));
+  }
+  .el[data-type="image"]::after{transform:scaleX(-1)}
+  .el[data-type="navbar"],.el[data-type="footer"]{background:rgba(46,92,133,.22)}
+  .el[data-type="sidebar"]{background:repeating-linear-gradient(0deg,rgba(46,92,133,.16) 0 26px,rgba(46,92,133,.30) 26px 28px)}
+  .el[data-type="button"]{background:var(--blue-dim);border-radius:5px}
+  .el[data-type="button"] .lbl{background:transparent;color:#EAF4FD}
+  .el[data-type="input"],.el[data-type="search"]{background:rgba(14,19,25,.6);border-style:solid}
+  .el[data-type="input"] .lbl,.el[data-type="search"] .lbl{color:var(--ink-dim)}
+  .el[data-type="text"]{background:repeating-linear-gradient(0deg,transparent 0 9px,rgba(91,168,232,.28) 9px 11px);align-items:flex-start;justify-content:flex-start}
+  .el[data-type="text"] .lbl{margin:4px}
+  .el[data-type="table"]{background:
+    repeating-linear-gradient(0deg,transparent 0 27px,rgba(91,168,232,.30) 27px 28px),
+    repeating-linear-gradient(90deg,transparent 0 79px,rgba(91,168,232,.22) 79px 80px)}
+  .el[data-type="chart"]{align-items:flex-end;justify-content:flex-start;padding:0 6px}
+  .el[data-type="chart"]::before{content:'';position:absolute;left:8%;right:8%;bottom:14%;height:60%;
+    background:linear-gradient(90deg,
+      var(--blue-dim) 0 9%,transparent 9% 14%,
+      var(--blue-dim) 14% 23%,transparent 23% 28%,
+      var(--blue-dim) 28% 37%,transparent 37% 42%,
+      var(--blue-dim) 42% 51%,transparent 51% 56%,
+      var(--blue-dim) 56% 65%,transparent 65% 70%,
+      var(--blue-dim) 70% 79%,transparent 79% 84%,
+      var(--blue-dim) 84% 93%,transparent 93% 100%);
+    background-size:100% 100%;
+    -webkit-mask:linear-gradient(0deg,#000 0 0);
+    clip-path:polygon(0 55%,9% 55%,9% 100%,14% 100%,14% 30%,23% 30%,23% 100%,28% 100%,28% 65%,37% 65%,37% 100%,42% 100%,42% 10%,51% 10%,51% 100%,56% 100%,56% 45%,65% 45%,65% 100%,70% 100%,70% 25%,79% 25%,79% 100%,84% 100%,84% 60%,93% 60%,93% 100%,0 100%);
+  }
+  .el[data-type="kpi"] .lbl{font-size:13px}
+  .el[data-type="modal"]{box-shadow:0 0 0 2000px rgba(0,0,0,.0);border-style:dashed}
+  .el[data-type="section"],.el[data-type="custom"]{border-style:dashed;background:rgba(46,92,133,.05)}
+  .el[data-type="tabs"]::before{content:'';position:absolute;left:0;right:0;top:0;height:30px;
+    background:repeating-linear-gradient(90deg,rgba(46,92,133,.35) 0 90px,transparent 90px 94px);
+    border-bottom:1px solid var(--blue-dim)}
+  .el[data-type="list"]{background:repeating-linear-gradient(0deg,transparent 0 33px,rgba(91,168,232,.25) 33px 34px)}
+  .el[data-type="hero"]{background:linear-gradient(160deg,rgba(46,92,133,.30),rgba(46,92,133,.08))}
+
+  /* ---------- INSPECTOR ---------- */
+  #inspector{
+    width:248px;flex-shrink:0;
+    background:var(--panel);
+    border-left:1px solid var(--line);
+    overflow-y:auto;
+    padding:14px 14px 30px;
+  }
+  .insp-head{
+    font-family:var(--mono);font-size:10px;letter-spacing:.16em;
+    color:var(--ink-dim);text-transform:uppercase;
+    margin:16px 0 8px;
+  }
+  .insp-head:first-child{margin-top:0}
+  .field{margin-bottom:10px}
+  .field label{display:block;font-size:11px;color:var(--ink-dim);margin-bottom:4px}
+  .field input,.field textarea,.field select{
+    width:100%;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    color:var(--ink);
+    font-size:12.5px;
+    padding:6px 8px;border-radius:4px;
+    font-family:var(--sans);
+  }
+  .field textarea{font-family:var(--mono);font-size:11.5px;min-height:88px;resize:vertical;line-height:1.45}
+  .field input:focus,.field textarea:focus,.field select:focus{outline:none;border-color:var(--blue)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .row-btns{display:flex;gap:6px;flex-wrap:wrap}
+  .row-btns .btn{flex:1;padding:6px 4px;font-size:11.5px;text-align:center}
+  #emptyInsp{color:var(--ink-dim);font-size:12.5px;line-height:1.6;padding:8px 2px}
+  #emptyInsp code{font-family:var(--mono);color:var(--blue);font-size:11px}
+  kbd{font-family:var(--mono);font-size:10px;border:1px solid var(--line);border-radius:3px;padding:1px 5px;background:var(--panel-2);color:var(--ink)}
+
+  /* ---------- MODAL / OVERLAY ---------- */
+  #overlay{
+    position:fixed;inset:0;background:rgba(5,8,12,.7);
+    display:none;align-items:center;justify-content:center;z-index:100;
+  }
+  #overlay.open{display:flex}
+  #dlg{
+    width:min(680px,92vw);max-height:84vh;display:flex;flex-direction:column;
+    background:var(--panel);border:1px solid var(--blue-dim);border-radius:8px;
+    box-shadow:0 30px 80px rgba(0,0,0,.6);
+  }
+  #dlgHead{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}
+  #dlgHead h3{font-family:var(--mono);font-size:13px;letter-spacing:.1em;color:var(--blue);font-weight:500}
+  #dlgBody{padding:16px 18px;overflow-y:auto}
+  #dlgBody textarea{
+    width:100%;min-height:300px;
+    background:var(--panel-2);border:1px solid var(--line);border-radius:4px;
+    color:var(--ink);font-family:var(--mono);font-size:11.5px;line-height:1.5;padding:10px;resize:vertical;
+  }
+  .proj-row{
+    display:flex;align-items:center;gap:10px;
+    padding:10px 12px;border:1px solid var(--line);border-radius:5px;margin-bottom:8px;
+    background:var(--panel-2);
+  }
+  .proj-row .nm{flex:1;font-size:13px}
+  .proj-row .meta{font-family:var(--mono);font-size:10.5px;color:var(--ink-dim)}
+  #dlgFoot{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+
+  #toast{
+    position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);
+    background:var(--panel-2);border:1px solid var(--blue);color:var(--ink);
+    font-family:var(--mono);font-size:12px;padding:9px 18px;border-radius:5px;
+    transition:transform .25s ease;z-index:200;pointer-events:none;
+  }
+  #toast.show{transform:translateX(-50%) translateY(0)}
+
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:var(--line);border-radius:5px}
+  ::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <span id="brand">ACX <b>UI&nbsp;LAB</b> /// LAYOUT&nbsp;DIAGRAMS</span>
+  <div class="divider"></div>
+  <input id="projName" value="Untitled Layout" spellcheck="false" title="Diagram name">
+  <span id="saveState">—</span>
+  <button class="btn primary" id="btnSave" title="Ctrl+S">Save</button>
+  <button class="btn" id="btnNew">New</button>
+  <button class="btn" id="btnOpen">My diagrams</button>
+  <div class="divider"></div>
+  <select class="btn" id="canvasPreset" title="Canvas size">
+    <option value="1280x800">Desktop · 1280×800</option>
+    <option value="1440x900">Desktop · 1440×900</option>
+    <option value="1024x1366">Tablet · 1024×1366</option>
+    <option value="390x844">Mobile · 390×844</option>
+  </select>
+  <div class="spacer"></div>
+  <button class="btn amber" id="btnSpec">Copy spec for Claude</button>
+  <button class="btn" id="btnExport">Export JSON</button>
+  <button class="btn" id="btnImport">Import JSON</button>
+  <input type="file" id="fileImport" accept=".json" style="display:none">
+</div>
+
+<div id="app">
+  <div id="palette">
+    <div class="pal-head">Structure</div>
+    <div class="pal-item" data-add="navbar"><span class="glyph bar"></span>Navbar</div>
+    <div class="pal-item" data-add="sidebar"><span class="glyph side"></span>Sidebar</div>
+    <div class="pal-item" data-add="hero"><span class="glyph solid"></span>Hero</div>
+    <div class="pal-item" data-add="section"><span class="glyph"></span>Section</div>
+    <div class="pal-item" data-add="footer"><span class="glyph bar"></span>Footer</div>
+    <div class="pal-item" data-add="modal"><span class="glyph"></span>Modal</div>
+    <div class="pal-head">Content</div>
+    <div class="pal-item" data-add="heading"><span class="glyph"></span>Heading</div>
+    <div class="pal-item" data-add="text"><span class="glyph"></span>Text block</div>
+    <div class="pal-item" data-add="image"><span class="glyph cross"></span>Image</div>
+    <div class="pal-item" data-add="card"><span class="glyph"></span>Card</div>
+    <div class="pal-item" data-add="list"><span class="glyph"></span>List</div>
+    <div class="pal-item" data-add="tabs"><span class="glyph bar"></span>Tabs</div>
+    <div class="pal-head">Data</div>
+    <div class="pal-item" data-add="table"><span class="glyph"></span>Table</div>
+    <div class="pal-item" data-add="chart"><span class="glyph"></span>Chart</div>
+    <div class="pal-item" data-add="kpi"><span class="glyph solid"></span>KPI stat</div>
+    <div class="pal-head">Actions & Forms</div>
+    <div class="pal-item" data-add="button"><span class="glyph solid"></span>Button</div>
+    <div class="pal-item" data-add="input"><span class="glyph"></span>Input field</div>
+    <div class="pal-item" data-add="search"><span class="glyph"></span>Search bar</div>
+    <div class="pal-item" data-add="form"><span class="glyph"></span>Form</div>
+    <div class="pal-head">Other</div>
+    <div class="pal-item" data-add="custom"><span class="glyph"></span>Custom box</div>
+  </div>
+
+  <div id="stage">
+    <div id="canvas">
+      <div id="titleblock">
+        <div>PROJECT</div><div id="tbName">Untitled Layout</div>
+        <div>SHEET</div><div id="tbSheet">UI-01 · 1280×800</div>
+        <div>DATE</div><div id="tbDate"></div>
+        <div>ISSUED BY</div><div>ACX UI LAB</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="inspector">
+    <div id="emptyInsp">
+      <div class="insp-head">Inspector</div>
+      Click a component in the palette to add it, or drag one onto the canvas.<br><br>
+      Select an element to edit its label, size, and notes.<br><br>
+      <kbd>Del</kbd> remove &nbsp; <kbd>↑↓←→</kbd> nudge<br>
+      <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicate &nbsp; <kbd>Ctrl</kbd>+<kbd>S</kbd> save<br><br>
+      When the layout is ready, hit <code>Copy spec for Claude</code> and paste it into a chat — Claude will build the real system from it.
+    </div>
+    <div id="elInsp" style="display:none">
+      <div class="insp-head">Element</div>
+      <div class="field">
+        <label>Label (what is it?)</label>
+        <input id="iLabel" spellcheck="false">
+      </div>
+      <div class="field">
+        <label>Type</label>
+        <select id="iType"></select>
+      </div>
+      <div class="insp-head">Position & Size</div>
+      <div class="grid2">
+        <div class="field"><label>X</label><input id="iX" type="number" step="8"></div>
+        <div class="field"><label>Y</label><input id="iY" type="number" step="8"></div>
+        <div class="field"><label>W</label><input id="iW" type="number" step="8"></div>
+        <div class="field"><label>H</label><input id="iH" type="number" step="8"></div>
+      </div>
+      <div class="insp-head">Notes for Claude</div>
+      <div class="field">
+        <textarea id="iNotes" placeholder="Behavior, data source, content, interactions...&#10;e.g. 'Pulls live jobs from Supabase, click row → job detail'"></textarea>
+      </div>
+      <div class="insp-head">Arrange</div>
+      <div class="row-btns">
+        <button class="btn" id="iFront">To front</button>
+        <button class="btn" id="iBack">To back</button>
+      </div>
+      <div class="row-btns" style="margin-top:6px">
+        <button class="btn" id="iDup">Duplicate</button>
+        <button class="btn danger" id="iDel">Delete</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="overlay">
+  <div id="dlg">
+    <div id="dlgHead"><h3 id="dlgTitle">—</h3><button class="btn" id="dlgClose">Close</button></div>
+    <div id="dlgBody"></div>
+    <div id="dlgFoot"></div>
+  </div>
+</div>
+
+<div id="toast">Saved</div>
+
+<script>
+(() => {
+const LS_KEY = 'acx_uilab_projects_v1';
+const canvas = document.getElementById('canvas');
+const stage = document.getElementById('stage');
+const projName = document.getElementById('projName');
+const saveState = document.getElementById('saveState');
+const SNAP = 8;
+
+const TYPES = {
+  navbar:{label:'Navbar',w:1280,h:60},
+  sidebar:{label:'Sidebar',w:232,h:560},
+  hero:{label:'Hero',w:1280,h:300},
+  section:{label:'Section',w:600,h:240},
+  footer:{label:'Footer',w:1280,h:90},
+  modal:{label:'Modal',w:440,h:300},
+  heading:{label:'Heading',w:380,h:44},
+  text:{label:'Text block',w:380,h:110},
+  image:{label:'Image',w:300,h:200},
+  card:{label:'Card',w:280,h:170},
+  list:{label:'List',w:300,h:204},
+  tabs:{label:'Tabs',w:520,h:220},
+  table:{label:'Table',w:560,h:224},
+  chart:{label:'Chart',w:420,h:240},
+  kpi:{label:'KPI stat',w:200,h:96},
+  button:{label:'Button',w:140,h:42},
+  input:{label:'Input field',w:260,h:42},
+  search:{label:'Search bar',w:300,h:42},
+  form:{label:'Form',w:340,h:300},
+  custom:{label:'Custom box',w:260,h:160},
+};
+
+let doc = freshDoc();
+let selectedId = null;
+let dirty = false;
+let saveTimer = null;
+
+function freshDoc(){
+  return { id: uid(), name:'Untitled Layout', canvas:{w:1280,h:800,preset:'1280x800'}, elements:[], updatedAt: Date.now() };
+}
+function uid(){ return Math.random().toString(36).slice(2,9); }
+function loadAll(){ try{ return JSON.parse(localStorage.getItem(LS_KEY)) || []; }catch(e){ return []; } }
+function storeAll(list){ localStorage.setItem(LS_KEY, JSON.stringify(list)); }
+
+/* ---------- RENDER ---------- */
+function renderCanvas(){
+  canvas.style.width = doc.canvas.w + 'px';
+  canvas.style.height = doc.canvas.h + 'px';
+  document.getElementById('canvasPreset').value = doc.canvas.preset;
+  projName.value = doc.name;
+  document.getElementById('tbName').textContent = doc.name;
+  document.getElementById('tbSheet').textContent = 'UI-01 · ' + doc.canvas.w + '×' + doc.canvas.h;
+  document.getElementById('tbDate').textContent = new Date(doc.updatedAt).toLocaleDateString();
+  canvas.querySelectorAll('.el').forEach(n=>n.remove());
+  doc.elements.sort((a,b)=>a.z-b.z).forEach(renderEl);
+  selectEl(selectedId);
+}
+
+function renderEl(el){
+  let node = document.createElement('div');
+  node.className = 'el' + (el.notes ? ' has-note':'');
+  node.dataset.id = el.id;
+  node.dataset.type = el.type;
+  node.style.cssText = `left:${el.x}px;top:${el.y}px;width:${el.w}px;height:${el.h}px;z-index:${el.z+10}`;
+  node.innerHTML = `<span class="lbl">${escapeHtml(el.label)}</span><span class="note-dot"></span><span class="rsz"></span>`;
+  canvas.appendChild(node);
+}
+
+function escapeHtml(s){ return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+/* ---------- ADD ---------- */
+function addElement(type, x, y){
+  const t = TYPES[type];
+  const w = Math.min(t.w, doc.canvas.w - 16);
+  const el = {
+    id: uid(), type, label: t.label,
+    x: snap(x ?? Math.max(8,(doc.canvas.w - w)/2)),
+    y: snap(y ?? 80 + (doc.elements.length*16)%240),
+    w: snap(w), h: snap(t.h),
+    z: doc.elements.length, notes:''
+  };
+  doc.elements.push(el);
+  markDirty(); renderCanvas(); selectEl(el.id);
+}
+function snap(v){ return Math.round(v/SNAP)*SNAP; }
+
+document.querySelectorAll('.pal-item').forEach(item=>{
+  item.addEventListener('click', ()=> addElement(item.dataset.add));
+  item.setAttribute('draggable','true');
+  item.addEventListener('dragstart', e=> e.dataTransfer.setData('text/type', item.dataset.add));
+});
+canvas.addEventListener('dragover', e=>e.preventDefault());
+canvas.addEventListener('drop', e=>{
+  e.preventDefault();
+  const type = e.dataTransfer.getData('text/type');
+  if(!TYPES[type]) return;
+  const r = canvas.getBoundingClientRect();
+  addElement(type, e.clientX - r.left - TYPES[type].w/2, e.clientY - r.top - TYPES[type].h/2);
+});
+
+/* ---------- SELECT / INSPECT ---------- */
+const insp = {
+  empty: document.getElementById('emptyInsp'),
+  panel: document.getElementById('elInsp'),
+  label: document.getElementById('iLabel'),
+  type: document.getElementById('iType'),
+  x: document.getElementById('iX'), y: document.getElementById('iY'),
+  w: document.getElementById('iW'), h: document.getElementById('iH'),
+  notes: document.getElementById('iNotes'),
+};
+Object.keys(TYPES).forEach(k=>{
+  const o = document.createElement('option'); o.value=k; o.textContent=TYPES[k].label;
+  insp.type.appendChild(o);
+});
+
+function getEl(id){ return doc.elements.find(e=>e.id===id); }
+
+function selectEl(id){
+  selectedId = id && getEl(id) ? id : null;
+  canvas.querySelectorAll('.el').forEach(n=> n.classList.toggle('selected', n.dataset.id===selectedId));
+  const el = getEl(selectedId);
+  insp.empty.style.display = el ? 'none':'block';
+  insp.panel.style.display = el ? 'block':'none';
+  if(el){
+    insp.label.value = el.label; insp.type.value = el.type;
+    insp.x.value = el.x; insp.y.value = el.y; insp.w.value = el.w; insp.h.value = el.h;
+    insp.notes.value = el.notes||'';
+  }
+}
+
+function syncFromInspector(){
+  const el = getEl(selectedId); if(!el) return;
+  el.label = insp.label.value;
+  el.type = insp.type.value;
+  el.x = +insp.x.value||0; el.y = +insp.y.value||0;
+  el.w = Math.max(SNAP,+insp.w.value||SNAP); el.h = Math.max(SNAP,+insp.h.value||SNAP);
+  el.notes = insp.notes.value;
+  markDirty(); renderCanvas();
+}
+['label','type','x','y','w','h','notes'].forEach(k=> insp[k].addEventListener('input', syncFromInspector));
+
+document.getElementById('iDel').onclick = ()=> deleteSelected();
+document.getElementById('iDup').onclick = ()=> duplicateSelected();
+document.getElementById('iFront').onclick = ()=>{ const el=getEl(selectedId); if(!el)return; el.z = Math.max(...doc.elements.map(e=>e.z))+1; markDirty(); renderCanvas(); };
+document.getElementById('iBack').onclick = ()=>{ const el=getEl(selectedId); if(!el)return; el.z = Math.min(...doc.elements.map(e=>e.z))-1; markDirty(); renderCanvas(); };
+
+function deleteSelected(){
+  if(!selectedId) return;
+  doc.elements = doc.elements.filter(e=>e.id!==selectedId);
+  selectedId = null; markDirty(); renderCanvas();
+}
+function duplicateSelected(){
+  const el = getEl(selectedId); if(!el) return;
+  const c = {...el, id:uid(), x:el.x+24, y:el.y+24, z:doc.elements.length};
+  doc.elements.push(c); markDirty(); renderCanvas(); selectEl(c.id);
+}
+
+/* ---------- DRAG / RESIZE ---------- */
+let drag = null;
+canvas.addEventListener('mousedown', e=>{
+  const node = e.target.closest('.el');
+  if(!node){ selectEl(null); return; }
+  const el = getEl(node.dataset.id);
+  selectEl(el.id);
+  const mode = e.target.classList.contains('rsz') ? 'resize':'move';
+  drag = { el, mode, sx:e.clientX, sy:e.clientY, ox:el.x, oy:el.y, ow:el.w, oh:el.h };
+  e.preventDefault();
+});
+window.addEventListener('mousemove', e=>{
+  if(!drag) return;
+  const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+  if(drag.mode==='move'){
+    drag.el.x = snap(Math.max(0, Math.min(doc.canvas.w - drag.el.w, drag.ox+dx)));
+    drag.el.y = snap(Math.max(0, Math.min(doc.canvas.h - drag.el.h, drag.oy+dy)));
+  } else {
+    drag.el.w = snap(Math.max(SNAP*2, drag.ow+dx));
+    drag.el.h = snap(Math.max(SNAP*2, drag.oh+dy));
+  }
+  const node = canvas.querySelector(`.el[data-id="${drag.el.id}"]`);
+  node.style.left=drag.el.x+'px'; node.style.top=drag.el.y+'px';
+  node.style.width=drag.el.w+'px'; node.style.height=drag.el.h+'px';
+  insp.x.value=drag.el.x; insp.y.value=drag.el.y; insp.w.value=drag.el.w; insp.h.value=drag.el.h;
+});
+window.addEventListener('mouseup', ()=>{ if(drag){ markDirty(); drag=null; } });
+
+/* ---------- KEYBOARD ---------- */
+window.addEventListener('keydown', e=>{
+  const inField = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='s'){ e.preventDefault(); saveDoc(true); return; }
+  if(inField) return;
+  if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='d'){ e.preventDefault(); duplicateSelected(); return; }
+  const el = getEl(selectedId); if(!el) return;
+  const step = e.shiftKey ? SNAP*4 : SNAP;
+  if(e.key==='Delete'||e.key==='Backspace'){ e.preventDefault(); deleteSelected(); }
+  else if(e.key==='ArrowUp'){ el.y=Math.max(0,el.y-step); bump(el); }
+  else if(e.key==='ArrowDown'){ el.y=Math.min(doc.canvas.h-el.h,el.y+step); bump(el); }
+  else if(e.key==='ArrowLeft'){ el.x=Math.max(0,el.x-step); bump(el); }
+  else if(e.key==='ArrowRight'){ el.x=Math.min(doc.canvas.w-el.w,el.x+step); bump(el); }
+});
+function bump(el){ markDirty(); renderCanvas(); selectEl(el.id); }
+
+/* ---------- SAVE / LOAD ---------- */
+function markDirty(){
+  dirty = true;
+  saveState.textContent = 'unsaved';
+  saveState.classList.remove('saved');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(()=>saveDoc(false), 1600); // autosave
+}
+function saveDoc(toastIt){
+  doc.name = projName.value.trim() || 'Untitled Layout';
+  doc.updatedAt = Date.now();
+  const all = loadAll();
+  const i = all.findIndex(p=>p.id===doc.id);
+  if(i>=0) all[i]=doc; else all.unshift(doc);
+  storeAll(all);
+  dirty=false;
+  saveState.textContent='saved'; saveState.classList.add('saved');
+  document.getElementById('tbName').textContent = doc.name;
+  document.getElementById('tbDate').textContent = new Date(doc.updatedAt).toLocaleDateString();
+  if(toastIt) toast('Saved · ' + doc.name);
+}
+projName.addEventListener('input', markDirty);
+
+document.getElementById('btnSave').onclick = ()=>saveDoc(true);
+document.getElementById('btnNew').onclick = ()=>{
+  if(dirty) saveDoc(false);
+  doc = freshDoc(); selectedId=null; renderCanvas();
+  saveState.textContent='—'; saveState.classList.remove('saved');
+  toast('New diagram');
+};
+document.getElementById('canvasPreset').onchange = e=>{
+  const [w,h] = e.target.value.split('x').map(Number);
+  doc.canvas = {w,h,preset:e.target.value};
+  markDirty(); renderCanvas();
+};
+
+/* ---------- DIALOG ---------- */
+const overlay = document.getElementById('overlay');
+const dlgTitle = document.getElementById('dlgTitle');
+const dlgBody = document.getElementById('dlgBody');
+const dlgFoot = document.getElementById('dlgFoot');
+document.getElementById('dlgClose').onclick = closeDlg;
+overlay.addEventListener('mousedown', e=>{ if(e.target===overlay) closeDlg(); });
+function openDlg(title){ dlgTitle.textContent=title; dlgBody.innerHTML=''; dlgFoot.innerHTML=''; overlay.classList.add('open'); }
+function closeDlg(){ overlay.classList.remove('open'); }
+
+document.getElementById('btnOpen').onclick = ()=>{
+  openDlg('MY DIAGRAMS');
+  const all = loadAll();
+  if(!all.length){ dlgBody.innerHTML='<div style="color:var(--ink-dim)">Nothing saved yet. Hit Save on a diagram first.</div>'; return; }
+  all.forEach(p=>{
+    const row = document.createElement('div'); row.className='proj-row';
+    row.innerHTML = `<span class="nm">${escapeHtml(p.name)}</span>
+      <span class="meta">${p.elements.length} el · ${new Date(p.updatedAt).toLocaleString()}</span>`;
+    const bOpen = document.createElement('button'); bOpen.className='btn primary'; bOpen.textContent='Open';
+    bOpen.onclick = ()=>{ if(dirty) saveDoc(false); doc = JSON.parse(JSON.stringify(p)); selectedId=null; renderCanvas(); saveState.textContent='saved'; saveState.classList.add('saved'); closeDlg(); };
+    const bDel = document.createElement('button'); bDel.className='btn danger'; bDel.textContent='Delete';
+    bDel.onclick = ()=>{ if(!confirm('Delete "'+p.name+'" permanently?')) return; storeAll(loadAll().filter(x=>x.id!==p.id)); row.remove(); toast('Deleted'); };
+    row.appendChild(bOpen); row.appendChild(bDel);
+    dlgBody.appendChild(row);
+  });
+};
+
+/* ---------- EXPORT / IMPORT / SPEC ---------- */
+document.getElementById('btnExport').onclick = ()=>{
+  doc.name = projName.value.trim() || 'Untitled Layout';
+  const blob = new Blob([JSON.stringify(doc,null,2)],{type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = doc.name.replace(/[^\w\-]+/g,'-').toLowerCase()+'.uilab.json';
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('Exported JSON');
+};
+document.getElementById('btnImport').onclick = ()=> document.getElementById('fileImport').click();
+document.getElementById('fileImport').onchange = e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ()=>{
+    try{
+      const p = JSON.parse(r.result);
+      if(!p.elements || !p.canvas) throw 0;
+      p.id = uid();
+      doc = p; selectedId=null; markDirty(); renderCanvas();
+      toast('Imported · ' + (p.name||'diagram'));
+    }catch{ toast('Invalid file'); }
+  };
+  r.readAsText(f); e.target.value='';
+};
+
+document.getElementById('btnSpec').onclick = ()=>{
+  const spec = buildSpec();
+  openDlg('SPEC FOR CLAUDE');
+  const ta = document.createElement('textarea'); ta.value = spec; dlgBody.appendChild(ta);
+  const b = document.createElement('button'); b.className='btn primary'; b.textContent='Copy to clipboard';
+  b.onclick = ()=>{ ta.select(); document.execCommand('copy'); navigator.clipboard?.writeText(spec); toast('Copied — paste it to Claude'); };
+  dlgFoot.appendChild(b);
+};
+
+function buildSpec(){
+  const name = projName.value.trim() || 'Untitled Layout';
+  const els = [...doc.elements].sort((a,b)=> a.y-b.y || a.x-b.x);
+  const pct = (v,total)=> Math.round(v/total*100);
+  let out = `# UI LAYOUT SPEC — ${name}\n`;
+  out += `Canvas: ${doc.canvas.w}×${doc.canvas.h}px (${doc.canvas.preset.includes('390')?'mobile':doc.canvas.preset.includes('1024')?'tablet':'desktop'})\n`;
+  out += `Elements: ${els.length} · Generated: ${new Date().toLocaleString()}\n`;
+  out += `Reading order: top-to-bottom, left-to-right.\n\n`;
+  els.forEach((e,i)=>{
+    out += `## ${i+1}. ${e.label} [${TYPES[e.type]?.label||e.type}]\n`;
+    out += `- Position: x=${e.x} y=${e.y} (${pct(e.x,doc.canvas.w)}% from left, ${pct(e.y,doc.canvas.h)}% from top)\n`;
+    out += `- Size: ${e.w}×${e.h}px (${pct(e.w,doc.canvas.w)}% wide, ${pct(e.h,doc.canvas.h)}% tall)\n`;
+    if(e.notes) out += `- Notes: ${e.notes.replace(/\n/g,' / ')}\n`;
+    out += `\n`;
+  });
+  out += `---\nInstruction: build this layout as a real, production-quality interface. Respect relative positioning and proportions; interpret element types semantically (table = real data table, chart = real chart, etc.). Apply the notes on each element as functional requirements.\n`;
+  return out;
+}
+
+/* ---------- TOAST ---------- */
+let toastT;
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(()=>t.classList.remove('show'), 2200);
+}
+
+/* ---------- INIT ---------- */
+const all = loadAll();
+if(all.length){ doc = all[0]; saveState.textContent='saved'; saveState.classList.add('saved'); }
+renderCanvas();
+})();
+</script>
+</body>
+</html>
